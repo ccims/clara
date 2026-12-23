@@ -56,6 +56,10 @@ class GropiusExporter(private val config: Config) : Exporter {
         private val requiredComponentTemplates = setOf("Microservice", "Database", "Messaging", "Misc")
         private val requiredRelationTemplates = setOf("General relation")
 
+        // Creating relations gets slower the more relations a component already has, so only a few are sent at once.
+        private const val COMPONENTS_PER_REQUEST = 100
+        private const val RELATIONS_PER_REQUEST = 10
+
         private const val LIBRARY_COMPONENT_TEMPLATE = "Library"
         private const val LIBRARY_RELATION_TEMPLATE = "Includes"
     }
@@ -251,19 +255,17 @@ class GropiusExporter(private val config: Config) : Exporter {
         newComponents: List<Component>,
         componentTemplates: List<ComponentTemplate>,
     ): Either<GropiusExportFailure, List<ID>> {
-        // Gropius fails to create more than one component per request
-        // ("Node GropiusUser with id ... has already been saved"), so they are sent one by one.
-        val componentIds = newComponents.flatMap { newComponent ->
+        val componentIds = newComponents.chunked(COMPONENTS_PER_REQUEST).flatMap { components ->
             graphQLClient.execute(
                 BulkCreateComponent(
                     BulkCreateComponent.Variables(
                         BulkCreateComponentInput(
-                            listOf(newComponent.toCreateComponentInput(componentTemplates))
+                            components.map { it.toCreateComponentInput(componentTemplates) }
                         )
                     )
                 )
             ).getOrElse { error ->
-                return Either.Left(GropiusExportFailure("failed to create component with name '${newComponent.name}': $error"))
+                return Either.Left(GropiusExportFailure("failed to create bulk components: $error"))
             }.bulkCreateComponent.components.map { it.id }
         }
 
@@ -391,16 +393,18 @@ class GropiusExporter(private val config: Config) : Exporter {
 
     private suspend fun createLibraryRelations(start: ID, ends: List<ID>, template: String): Either<GropiusExportFailure, Unit> {
         val createRelationInputs = ends.map { CreateRelationInput(start = start, end = it, template = template, templatedFields = emptyList()) }
-        graphQLClient.execute(
-            BulkCreateRelation(
-                BulkCreateRelation.Variables(
-                    BulkCreateRelationInput(
-                        createRelationInputs
+        for (relationInputs in createRelationInputs.chunked(RELATIONS_PER_REQUEST)) {
+            graphQLClient.execute(
+                BulkCreateRelation(
+                    BulkCreateRelation.Variables(
+                        BulkCreateRelationInput(
+                            relationInputs
+                        )
                     )
                 )
-            )
-        ).getOrElse { error ->
-            return Either.Left(GropiusExportFailure("failed to create bulk relations: $error"))
+            ).getOrElse { error ->
+                return Either.Left(GropiusExportFailure("failed to create bulk relations: $error"))
+            }
         }
         return Either.Right(Unit)
     }

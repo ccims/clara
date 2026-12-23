@@ -15,10 +15,11 @@ class SimpleGraphQLClient(graphQLServerUrl: URL, authorizationToken: Token?) : G
 
     private val httpClient: HttpClient = HttpClient.create()
         .option(ChannelOption.CONNECT_TIMEOUT_MILLIS, 10_000)
-        .responseTimeout(Duration.ofMillis(10_000))
+        .responseTimeout(Duration.ofSeconds(60))
 
     private val webClientBuilder = WebClient.builder()
         .clientConnector(ReactorClientHttpConnector(httpClient.wiretap(true)))
+        .codecs { it.defaultCodecs().maxInMemorySize(-1) } // the default of 256 KB is too small to query all components
         .applyIf(authorizationToken != null) {
             defaultHeader(
                 "Authorization",
