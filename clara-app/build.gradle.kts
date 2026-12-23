@@ -3,12 +3,11 @@ import com.bmuschko.gradle.docker.tasks.image.DockerPushImage
 import com.bmuschko.gradle.docker.tasks.image.Dockerfile
 import com.expediagroup.graphql.plugin.gradle.graphql
 import org.gradle.jvm.tasks.Jar
-import java.io.ByteArrayOutputStream
 import java.text.SimpleDateFormat
 import java.util.*
 
 plugins {
-    alias(libs.plugins.kotlin)
+    alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.docker)
     alias(libs.plugins.protobuf)
     alias(libs.plugins.graphql)
@@ -34,26 +33,21 @@ kotlin {
 }
 
 dependencies {
+    // Hoplite and graphql-kotlin pull in an older kotlin-reflect, which must match the Kotlin version used for compilation.
+    implementation(platform(kotlin("bom")))
+    // grpc and reactor-netty depend on different Netty versions, keep all modules on the same one.
+    implementation(platform(libs.netty.bom))
+    // grpc-kotlin depends on an older grpc-java than the one the code is generated for.
+    implementation(platform(libs.grpc.bom))
+
     implementation(libs.hoplite.yaml)
-    constraints {
-        implementation("org.jetbrains.kotlin", "kotlin-reflect", libs.plugins.kotlin.get().version.toString()) {
-            because(
-                "hoplite-yaml (${libs.hoplite.yaml.get().name}) uses an old version of kotlin-reflect (1.6.x) " +
-                        "which contains a compiler bug causing a crash when using kotlin.Duration in a configuration data class, " +
-                        "see (https://github.com/sksamuel/hoplite/issues/237). The issue was fixed in kotlin-reflect 1.7.0 " +
-                        "but its version is set to match the current Kotlin version because it doesn't seem to cause problems " +
-                        "with an even higher version right now. In case of future problems, update the version of hoplite-yaml " +
-                        "or upgrade/downgrade the version of kotlin-reflect. Revisit this version override if the hoplite-yaml " +
-                        "version gets bumped as this should only be a temporary fix!"
-            )
-        }
-    }
     implementation(libs.arrow.core)
     implementation(libs.fabric8.kubernetes.client)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.opentelemetry.api)
     implementation(libs.graphql.client)
-    implementation("io.netty:netty-resolver-dns-native-macos:4.1.115.Final:osx-aarch_64")
+    implementation(libs.jackson.databind)
+    implementation(variantOf(libs.netty.resolver.dns.native.macos) { classifier("osx-aarch_64") })
     implementation(libs.bundles.logging)
     implementation(libs.bundles.grpc)
 
@@ -83,10 +77,10 @@ protobuf {
 
     plugins {
         create("grpc") {
-            artifact = libs.grpc.java.protocGenGrpcJava.get().toString()
+            artifact = libs.grpc.java.protocGen.get().toString()
         }
         create("grpckt") {
-            artifact = libs.grpc.kotlin.protocGenGrpcKotlin.get().toString()
+            artifact = "${libs.grpc.kotlin.protocGen.get()}:jdk8@jar"
         }
     }
 
@@ -118,12 +112,12 @@ tasks.processResources {
     sourceSets.main {
         resources {
             // automatically add the generated build information to the resources of the artefact
-            srcDir(generateBuildInformation.destinationFile.get().asFile.parentFile)
+            srcDir(generateBuildInformation.map { it.destinationFile.get().asFile.parentFile })
         }
     }
 }
 
-val generateBuildInformation by tasks.creating(WriteProperties::class) {
+val generateBuildInformation = tasks.register<WriteProperties>("generateBuildInformation") {
     group = "build"
     description = "Generate the properties file containing information about the build."
 
@@ -135,7 +129,7 @@ val generateBuildInformation by tasks.creating(WriteProperties::class) {
     destinationFile = project.layout.buildDirectory.get().dir("build-information").file("build-information.properties")
 }
 
-val standaloneJar by tasks.creating(Jar::class) {
+val standaloneJar = tasks.register<Jar>("standaloneJar") {
     dependsOn(tasks.classes)
 
     group = "build"
@@ -160,17 +154,17 @@ val standaloneJar by tasks.creating(Jar::class) {
     from(configurations.runtimeClasspath.get().filter { it.name.endsWith("jar") }.map { zipTree(it) })
 }
 
-val copyStandaloneJarIntoDockerfileDirectory by tasks.creating(Copy::class) {
+val copyStandaloneJarIntoDockerfileDirectory = tasks.register<Copy>("copyStandaloneJarIntoDockerfileDirectory") {
     dependsOn(standaloneJar)
 
     group = "docker"
     description = "Copy the standalone jar of the application to the directory of the Dockerfile."
 
-    from(standaloneJar.outputs)
+    from(standaloneJar)
     into(project.layout.buildDirectory.dir("docker"))
 }
 
-val createDockerfile by tasks.creating(Dockerfile::class) {
+val createDockerfile = tasks.register<Dockerfile>("createDockerfile") {
     group = "docker"
     description = "Create the Dockerfile for the image."
 
@@ -182,19 +176,23 @@ val createDockerfile by tasks.creating(Dockerfile::class) {
         "\$JAVA_HOME/bin/jlink" +
                 " --add-modules java.base" +
                 " --add-modules java.desktop" +
+                " --add-modules java.management" +
                 " --add-modules java.naming" +
+                " --add-modules java.net.http" +
                 " --add-modules java.sql" +
                 " --add-modules java.xml" +
+                " --add-modules jdk.crypto.ec" +
+                " --add-modules jdk.unsupported" +
                 " --no-man-pages" +
                 " --no-header-files" +
                 " --strip-debug" +
-                " --compress=2" +
+                " --compress=zip-6" +
                 " --output /jre"
     )
 
     // create the actual image
 
-    from("alpine:3.19")
+    from("alpine:3.25")
 
     arg("CREATION_TIME")
 
@@ -218,13 +216,13 @@ val createDockerfile by tasks.creating(Dockerfile::class) {
     runCommand("chown -R clara:clara /app")
 
     copyFile("--chown=clara:clara --from=jre-build-stage /jre", "/jre")
-    copyFile("--chown=clara:clara ${project.name}-${project.version}-${standaloneJar.archiveClassifier.get()}.jar", "/app/${project.name}.jar")
+    copyFile("--chown=clara:clara ${project.name}-${project.version}-${standaloneJar.get().archiveClassifier.get()}.jar", "/app/${project.name}.jar")
 
     user("clara")
     defaultCommand("/jre/bin/java", "-jar", "${project.name}.jar")
 }
 
-val buildImage by tasks.creating(DockerBuildImage::class) {
+val buildImage = tasks.register<DockerBuildImage>("buildImage") {
     dependsOn(createDockerfile, copyStandaloneJarIntoDockerfileDirectory)
 
     group = "docker"
@@ -239,7 +237,7 @@ val buildImage by tasks.creating(DockerBuildImage::class) {
     images = dockerImages()
 }
 
-val pushImage by tasks.creating(DockerPushImage::class) {
+val pushImage = tasks.register<DockerPushImage>("pushImage") {
     dependsOn(buildImage)
 
     group = "docker"
@@ -300,17 +298,8 @@ class GitUtils(private val project: Project) {
     }
 
     fun currentBranch(): Branch {
-        val branch = try {
-            val gitProcessOutput = ByteArrayOutputStream()
-
-            project.exec {
-                commandLine = listOf("git", "rev-parse", "--abbrev-ref", "HEAD")
-                standardOutput = gitProcessOutput
-            }
-
-            String(gitProcessOutput.toByteArray()).trim()
-        } catch (ex: Exception) {
-            project.logger.warn("Unable to determine current branch: ${ex.message}")
+        val branch = git("rev-parse", "--abbrev-ref", "HEAD") ?: run {
+            project.logger.warn("Unable to determine current branch!")
             return Branch.None
         }
 
@@ -327,18 +316,20 @@ class GitUtils(private val project: Project) {
     }
 
     fun currentCommitId(): String {
-        try {
-            val gitProcessOutput = ByteArrayOutputStream()
+        return git("rev-parse", "HEAD") ?: run {
+            project.logger.warn("Unable to determine current git commit ID!")
+            "<unknown>"
+        }
+    }
 
-            project.exec {
-                commandLine = listOf("git", "rev-parse", "HEAD")
-                standardOutput = gitProcessOutput
-            }
-
-            return String(gitProcessOutput.toByteArray()).trim()
+    private fun git(vararg arguments: String): String? {
+        return try {
+            project.providers
+                .exec { commandLine("git", *arguments) }
+                .standardOutput.asText.get().trim()
         } catch (ex: Exception) {
-            project.logger.warn("Unable to determine current git commit ID: ${ex.message}")
-            return "<unknown>"
+            project.logger.warn("Running git failed: ${ex.message}")
+            null
         }
     }
 }

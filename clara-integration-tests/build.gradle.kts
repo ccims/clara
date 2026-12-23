@@ -1,5 +1,5 @@
 plugins {
-    alias(libs.plugins.kotlin)
+    alias(libs.plugins.kotlin.jvm)
     application
 }
 
@@ -14,6 +14,7 @@ dependencies {
 
     testImplementation(libs.bundles.kotest)
 
+    testImplementation(platform(libs.grpc.bom))
     testImplementation(libs.grpc.kotlin.stub)
     testImplementation(libs.protobuf.kotlin)
     testImplementation(libs.arrow.core)

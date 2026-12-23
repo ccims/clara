@@ -5,10 +5,10 @@ import arrow.core.getOrElse
 import arrow.core.left
 import arrow.core.right
 import com.expediagroup.graphql.client.types.GraphQLClientRequest
-import com.fasterxml.jackson.core.JsonProcessingException
-import com.fasterxml.jackson.databind.JsonNode
-import com.fasterxml.jackson.databind.ObjectMapper
 import io.github.oshai.kotlinlogging.KotlinLogging
+import tools.jackson.core.JacksonException
+import tools.jackson.databind.JsonNode
+import tools.jackson.databind.ObjectMapper
 import java.net.ConnectException
 import java.net.URL
 import java.net.http.HttpClient
@@ -76,12 +76,12 @@ class GropiusGraphQLClient(
 
         val token = parsedResponse
             ?.getChecked("access_token")
-            ?.asText()
+            ?.asString()
             ?: return Either.Left(GraphQLClient.RequestError.TokenError.InvalidTokenResponse)
 
         val expiresInSeconds = parsedResponse
             .getChecked("expires_in")
-            ?.asText()
+            ?.asString()
             ?.toLongOrNull()
             ?: return Either.Left(GraphQLClient.RequestError.TokenError.InvalidTokenResponse)
 
@@ -93,7 +93,7 @@ class GropiusGraphQLClient(
     private fun parseJson(input: String): JsonNode? {
         return try {
             ObjectMapper().readTree(input)
-        } catch (ex: JsonProcessingException) {
+        } catch (ex: JacksonException) {
             null
         }
     }
@@ -101,7 +101,7 @@ class GropiusGraphQLClient(
     private fun JsonNode?.getChecked(key: String): JsonNode? {
         return try {
             this?.get(key)
-        } catch (ex: JsonProcessingException) {
+        } catch (ex: JacksonException) {
             null
         }
     }

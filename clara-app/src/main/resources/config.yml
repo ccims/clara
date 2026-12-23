@@ -9,6 +9,7 @@ aggregation:
         - clara
       aggregators:
         kube-api:
+          enable: true
         dns:
           logs-since-time: 2024-12-14T00:00:00Z
           use-logs-from-file: false
