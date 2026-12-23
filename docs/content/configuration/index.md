@@ -289,7 +289,8 @@ export:
       project-id: aaaaaaaa-1111-bbbb-2222-cccccccccccc
       graphql-backend-url: http://my.backend.com:8080/graphql
       graphql-backend-authentication:
-        authentication-url: http://my.backend.com:3000/authenticate/oauth/xxxxxxxx-1111-yyyy-2222-zzzzzzzzzzzz/token
+        authentication-url: http://my.backend.com:3000/auth/oauth/token
         client-id: ${CLARA_GROPIUS_GRAPHQL_CLIENT_ID}
         client-secret: ${CLARA_GROPIUS_GRAPHQL_CLIENT_SECRET}
+      component-handling: Modify
 ```

@@ -2,6 +2,7 @@ mutation CreateRelationTemplate ($description: String!, $markerType: MarkerType!
     createRelationTemplate (input: {
         description: $description
         extends: [] #ids of the rel templates, that this template extends
+        isAbstract: false
         markerType: $markerType
         name: $name
         relationConditions: []

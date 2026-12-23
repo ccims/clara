@@ -4,6 +4,8 @@ query GetAllComponentTemplates {
             name
             description
             id
+            isAbstract
+            isDeprecated
         }
     }
 }
