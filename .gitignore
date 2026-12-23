@@ -9,9 +9,10 @@ generated
 logs
 sbom
 
-# Documentation with MkDocs
-docs/venv
-docs/site
+# Documentation with VitePress
+docs/node_modules
+docs/.vitepress/cache
+docs/.vitepress/dist
 
 # direnv tool to activate the nix dev shell
 .direnv
