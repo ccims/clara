@@ -52,6 +52,16 @@ class GropiusExporter(private val config: Config) : Exporter {
     companion object {
 
         private const val VERSION_DESCRIPTION_FALLBACK = "-"
+
+        private val requiredComponentTemplates = setOf("Microservice", "Database", "Messaging", "Misc")
+        private val requiredRelationTemplates = setOf("General relation")
+
+        // Creating relations gets slower the more relations a component already has, so only a few are sent at once.
+        private const val COMPONENTS_PER_REQUEST = 100
+        private const val RELATIONS_PER_REQUEST = 10
+
+        private const val LIBRARY_COMPONENT_TEMPLATE = "Library"
+        private const val LIBRARY_RELATION_TEMPLATE = "Includes"
     }
 
     override fun export(components: Set<Component>, communications: Set<Communication>): Either<GropiusExportFailure, Unit> = runBlocking {
@@ -90,14 +100,26 @@ class GropiusExporter(private val config: Config) : Exporter {
         val relationTemplatesResult = graphQLClient.execute(GetAllRelationTemplates())
 
         val componentTemplates = componentTemplatesResult
-            .map { result -> result.componentTemplates.nodes }
+            .map { result -> result.componentTemplates.nodes.filterNot { it.isAbstract || it.isDeprecated } }
             .getOrElse { error -> return Either.Left(GropiusExportFailure("Failed to query all component templates ($error)")) }
 
         val relationTemplates = relationTemplatesResult
-            .map { result -> result.relationTemplates.nodes }
+            .map { result -> result.relationTemplates.nodes.filterNot { it.isAbstract || it.isDeprecated } }
             .getOrElse { error -> return Either.Left(GropiusExportFailure("Failed to query all relation templates ($error)")) }
 
-        // TODO: check if required templates exist (see clara config)
+        val missingTemplates = buildSet {
+            addAll(requiredComponentTemplates)
+            if (config.exportLibraries) add(LIBRARY_COMPONENT_TEMPLATE)
+            removeAll(componentTemplates.map { it.name }.toSet())
+        } + buildSet {
+            addAll(requiredRelationTemplates)
+            if (config.exportLibraries) add(LIBRARY_RELATION_TEMPLATE)
+            removeAll(relationTemplates.map { it.name }.toSet())
+        }
+
+        if (missingTemplates.isNotEmpty()) {
+            return Either.Left(GropiusExportFailure("Gropius has no usable (neither abstract nor deprecated) templates with the names $missingTemplates. Import them from 'gropius_templates.json'."))
+        }
 
         // val neededComponentTemplates = emptyList<String>()
         // val neededRelationTemplates = emptyList<String>()
@@ -134,10 +156,10 @@ class GropiusExporter(private val config: Config) : Exporter {
             createdGropiusComponents.add(GropiusComponent(component, gropiusComponentId, gropiusVersionId))
 
             // Add componentVersion to project
-            addComponentVersionToProject(componentVersionId, config.projectId)
+            addComponentVersionToProject(componentVersionId, config.projectId).getOrElse { return Either.Left(it) }
 
             if (config.exportLibraries) {
-                addLibrariesToComponent(componentVersionId, component, componentTemplates, relationTemplates)
+                addLibrariesToComponent(componentVersionId, component, componentTemplates, relationTemplates).getOrElse { return Either.Left(it) }
             }
         }
         return Either.Right(createdGropiusComponents)
@@ -233,19 +255,21 @@ class GropiusExporter(private val config: Config) : Exporter {
         newComponents: List<Component>,
         componentTemplates: List<ComponentTemplate>,
     ): Either<GropiusExportFailure, List<ID>> {
-        val componentResult = graphQLClient.execute(
-            BulkCreateComponent(
-                BulkCreateComponent.Variables(
-                    BulkCreateComponentInput(
-                        newComponents.map { it.toCreateComponentInput(componentTemplates) }
+        val componentIds = newComponents.chunked(COMPONENTS_PER_REQUEST).flatMap { components ->
+            graphQLClient.execute(
+                BulkCreateComponent(
+                    BulkCreateComponent.Variables(
+                        BulkCreateComponentInput(
+                            components.map { it.toCreateComponentInput(componentTemplates) }
+                        )
                     )
                 )
-            )
-        ).getOrElse { error ->
-            return Either.Left(GropiusExportFailure("failed to create bulk components: $error"))
+            ).getOrElse { error ->
+                return Either.Left(GropiusExportFailure("failed to create bulk components: $error"))
+            }.bulkCreateComponent.components.map { it.id }
         }
 
-        return Either.Right(componentResult.bulkCreateComponent.components.map { it.id })
+        return Either.Right(componentIds)
     }
 
     private fun Component.toCreateComponentInput(componentTemplates: List<ComponentTemplate>): CreateComponentInput = CreateComponentInput(
@@ -255,9 +279,8 @@ class GropiusExporter(private val config: Config) : Exporter {
         repositoryURL = "https://example.org",
         templatedFields = emptyList(),
         versions = listOf(ComponentVersionInput(
-            description = version?.let { "v$it" } ?: VERSION_DESCRIPTION_FALLBACK,
-            name = name.value,
             version = version?.value ?: VERSION_DESCRIPTION_FALLBACK,
+            tags = emptyList(),
             templatedFields = emptyList(),
         ))
     )
@@ -288,7 +311,7 @@ class GropiusExporter(private val config: Config) : Exporter {
             // Ensure that only relations which are not already there are created (take only the ids where there is no component with a version where the version has the parent component version id as start).
             val filteredLibraryComponentVersionIds =
                 libraryComponentVersionIds.filter { updatedGropiusComponents.none { component -> component.versions.nodes.any { componentVersion -> componentVersion.incomingRelations.nodes.any { relation -> relation.start?.id == componentVersionId } } } }
-            createLibraryRelations(start = componentVersionId, ends = filteredLibraryComponentVersionIds, relationTemplates.find { it.name == "Includes" }?.id.toString())
+            createLibraryRelations(start = componentVersionId, ends = filteredLibraryComponentVersionIds, relationTemplates.find { it.name == LIBRARY_RELATION_TEMPLATE }?.id.toString()).onFailure { return it }
         }
         return Either.Right(Unit)
     }
@@ -346,7 +369,7 @@ class GropiusExporter(private val config: Config) : Exporter {
             if (start == null || end == null) {
                 log.warn { "No relation can be added. Start: ${start?.value} End: ${end?.value}" }
             } else {
-                createRelation(start.value, end.value, template = relationTemplates.find { it.name == "General relation" }?.id.toString())
+                createRelation(start.value, end.value, template = relationTemplates.find { it.name == "General relation" }?.id.toString()).onFailure { return it }
             }
         }
 
@@ -370,16 +393,18 @@ class GropiusExporter(private val config: Config) : Exporter {
 
     private suspend fun createLibraryRelations(start: ID, ends: List<ID>, template: String): Either<GropiusExportFailure, Unit> {
         val createRelationInputs = ends.map { CreateRelationInput(start = start, end = it, template = template, templatedFields = emptyList()) }
-        graphQLClient.execute(
-            BulkCreateRelation(
-                BulkCreateRelation.Variables(
-                    BulkCreateRelationInput(
-                        createRelationInputs
+        for (relationInputs in createRelationInputs.chunked(RELATIONS_PER_REQUEST)) {
+            graphQLClient.execute(
+                BulkCreateRelation(
+                    BulkCreateRelation.Variables(
+                        BulkCreateRelationInput(
+                            relationInputs
+                        )
                     )
                 )
-            )
-        ).getOrElse { error ->
-            return Either.Left(GropiusExportFailure("failed to create bulk relations: $error"))
+            ).getOrElse { error ->
+                return Either.Left(GropiusExportFailure("failed to create bulk relations: $error"))
+            }
         }
         return Either.Right(Unit)
     }
@@ -395,7 +420,8 @@ private fun Component.getDescription(): String {
 }
 
 private fun Component.getTemplate(componentTemplates: List<ComponentTemplate>): String = when {
-    this is Component.InternalComponent && type == null -> componentTemplates.find { it.name == "Base component template" }?.id.toString()
+    // The base component template is abstract, so it cannot be used for components without a known type.
+    this is Component.InternalComponent && type == null -> componentTemplates.find { it.name == "Misc" }?.id.toString()
     this is Component.InternalComponent && type == ComponentType.Broker -> componentTemplates.find { it.name == "Messaging" }?.id.toString()
     this is Component.InternalComponent && type == ComponentType.Database -> componentTemplates.find { it.name == "Database" }?.id.toString()
     this is Component.InternalComponent && type == ComponentType.Microservice -> componentTemplates.find { it.name == "Microservice" }?.id.toString()

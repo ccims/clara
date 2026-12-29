@@ -13,9 +13,10 @@ CLARA then iterates over the traces and extracts information about components an
 When using OpenTelemetry for CLARA you first need to ensure your software components are instrumented with OpenTelemetry traces.
 If not consider using [OpenTelemetry auto-instrumentation](#opentelemetry-auto-instrumentation).
 
-!!! warning "OpenTelemetry Semantic Conventions"
-    Because OpenTelemetry traces' attributes are not standardized, it is recommended to use tracing with the [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/) for CLARA.
-    If your services do not provide them, you can try to set up the [OpenTelemetry auto-instrumentation](#opentelemetry-auto-instrumentation) on top of your system.
+::: warning OpenTelemetry Semantic Conventions
+Because OpenTelemetry traces' attributes are not standardized, it is recommended to use tracing with the [OpenTelemetry semantic conventions](https://opentelemetry.io/docs/specs/semconv/) for CLARA.
+If your services do not provide them, you can try to set up the [OpenTelemetry auto-instrumentation](#opentelemetry-auto-instrumentation) on top of your system.
+:::
 
 Second, ensure that there is an [OpenTelemetry collector](#opentelemetry-collector) with the matching configuration is running in your cluster.
 Third, when you use CLARA on a local machine and do not deploy in the cluster, you need to forward the traces from the OpenTelemetry collector to your local machine.
@@ -27,7 +28,9 @@ For CLARA only traces are used, thus the minimal configuration
 The image can be used to deploy a container with a suitable configuration as shown below.
 Examples for service and deployment configurations can be found in [clara/deployment/open-telemetry-collector/deployment.yml](https://github.com/ccims/clara/blob/main/deployment/open-telemetry-collector/deployment.yml)
 
-```yaml title="An example ConfigMap for the oTel-collector deployment"
+::: code-group
+
+```yaml [An example ConfigMap for the oTel-collector deployment]
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -58,6 +61,8 @@ data:
           processors: []
           exporters: [otlp]
 ```
+
+:::
 
 #### ktunnel
 [ktunnel](https://github.com/omrikiei/ktunnel/tree/master) is an open-source tool that enables reverse port-forwarding to extract data out of kubernetes clusters.

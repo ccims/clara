@@ -20,8 +20,10 @@ The setup consists of the Gropius setup, the minikube setup, the T2-Project setu
     ```sh
     git clone --recurse-submodules git@github.com:ccims/gropius.git
     ```
-!!! warning "Docker Installation"
-    Make sure you have a local container environment (e.g. Docker) installed and configured on your machine.
+
+::: warning Docker Installation
+Make sure you have a local container environment (e.g. Docker) installed and configured on your machine.
+:::
 
 - Locally deploy the Gropius testing environment using docker-compose:
     ```sh

@@ -1,0 +1,53 @@
+[versions]
+kotlin = "2.5.0"
+kotlinxCoroutines = "1.11.0"
+arrow = "2.4.0"
+hoplite = "3.0.11"
+kotlinLogging = "8.0.7"
+logback = "1.6.10"
+fabric8 = "8.0.0"
+opentelemetry = "1.69.1"
+graphqlKotlin = "11.1.0"
+netty = "4.2.22.Final"
+jackson = "3.2.3"
+grpc = "1.86.0"
+grpcKotlin = "1.5.0"
+protobuf = "4.37.1"
+kotest = "6.3.0"
+dockerPlugin = "10.0.0"
+protobufPlugin = "0.10.1"
+
+[libraries]
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinxCoroutines" }
+arrow-core = { module = "io.arrow-kt:arrow-core", version.ref = "arrow" }
+hoplite-yaml = { module = "com.sksamuel.hoplite:hoplite-yaml", version.ref = "hoplite" }
+kotlin-logging-jvm = { module = "io.github.oshai:kotlin-logging-jvm", version.ref = "kotlinLogging" }
+logback-classic = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
+fabric8-kubernetes-client = { module = "io.fabric8:kubernetes-client", version.ref = "fabric8" }
+opentelemetry-api = { module = "io.opentelemetry:opentelemetry-api", version.ref = "opentelemetry" }
+graphql-client = { module = "com.expediagroup:graphql-kotlin-spring-client", version.ref = "graphqlKotlin" }
+jackson-databind = { module = "tools.jackson.core:jackson-databind", version.ref = "jackson" }
+netty-bom = { module = "io.netty:netty-bom", version.ref = "netty" }
+netty-resolver-dns-native-macos = { module = "io.netty:netty-resolver-dns-native-macos" }
+grpc-bom = { module = "io.grpc:grpc-bom", version.ref = "grpc" }
+grpc-protobuf = { module = "io.grpc:grpc-protobuf" }
+grpc-netty = { module = "io.grpc:grpc-netty" }
+grpc-kotlin-stub = { module = "io.grpc:grpc-kotlin-stub", version.ref = "grpcKotlin" }
+grpc-java-protocGen = { module = "io.grpc:protoc-gen-grpc-java", version.ref = "grpc" }
+grpc-kotlin-protocGen = { module = "io.grpc:protoc-gen-grpc-kotlin", version.ref = "grpcKotlin" }
+protobuf-kotlin = { module = "com.google.protobuf:protobuf-kotlin", version.ref = "protobuf" }
+protobuf-protoc = { module = "com.google.protobuf:protoc", version.ref = "protobuf" }
+kotest-runner-junit5 = { module = "io.kotest:kotest-runner-junit5", version.ref = "kotest" }
+kotest-assertions-core = { module = "io.kotest:kotest-assertions-core", version.ref = "kotest" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
+
+[bundles]
+logging = ["kotlin-logging-jvm", "logback-classic"]
+kotest = ["kotest-runner-junit5", "kotest-assertions-core", "kotest-property"]
+grpc = ["grpc-protobuf", "protobuf-kotlin", "grpc-kotlin-stub", "grpc-netty"]
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+docker = { id = "com.bmuschko.docker-remote-api", version.ref = "dockerPlugin" }
+protobuf = { id = "com.google.protobuf", version.ref = "protobufPlugin" }
+graphql = { id = "com.expediagroup.graphql", version.ref = "graphqlKotlin" }

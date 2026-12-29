@@ -3,6 +3,8 @@ query GetAllRelationTemplates {
         nodes {
             name
             id
+            isAbstract
+            isDeprecated
         }
     }
 }

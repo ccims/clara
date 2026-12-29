@@ -46,17 +46,20 @@
       {
         "name": "High",
         "description": "High priority",
-        "value": 3
+        "value": 3,
+        "iconPath": "M 50 20 L 85 55 L 77 63 L 50 36 L 23 63 L 15 55 Z M 50 45 L 85 80 L 77 88 L 50 61 L 23 88 L 15 80 Z"
       },
       {
         "name": "Medium",
         "description": "Medium priority",
-        "value": 2
+        "value": 2,
+        "iconPath": "M 15 35 H 85 V 46 H 15 Z M 15 56 H 85 V 67 H 15 Z"
       },
       {
         "name": "Low",
         "description": "Low priority",
-        "value": 1
+        "value": 1,
+        "iconPath": "M 50 70 L 85 35 L 77 27 L 50 54 L 23 27 L 15 35 Z"
       }
     ],
     "assignmentTypes": [],
@@ -131,7 +134,8 @@
       {
         "ref": "hostableComponentTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "ComponentTemplate",
@@ -147,7 +151,8 @@
       {
         "ref": "hostableComponentTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "ComponentTemplate",
@@ -162,7 +167,8 @@
       {
         "ref": "hostableComponentTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "ComponentTemplate",
@@ -177,7 +183,8 @@
       {
         "ref": "hostableComponentTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "ComponentTemplate",
@@ -192,7 +199,8 @@
       {
         "ref": "hostableComponentTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "ComponentTemplate",
@@ -207,7 +215,8 @@
       {
         "ref": "hostableComponentTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "ComponentTemplate",
@@ -222,7 +231,8 @@
       {
         "ref": "baseComponentTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "ComponentTemplate",
@@ -237,7 +247,8 @@
       {
         "ref": "hostableComponentTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "InterfaceSpecificationTemplate",
@@ -295,7 +306,8 @@
       {
         "ref": "microserviceInterfaceSpecificationTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "InterfaceSpecificationTemplate",
@@ -309,7 +321,8 @@
       {
         "ref": "microserviceInterfaceSpecificationTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "InterfaceSpecificationTemplate",
@@ -323,7 +336,8 @@
       {
         "ref": "microserviceInterfaceSpecificationTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "InterfaceSpecificationTemplate",
@@ -338,7 +352,8 @@
       {
         "ref": "microserviceInterfaceSpecificationTemplate"
       }
-    ]
+    ],
+    "abstract": false
   },
   {
     "type": "RelationTemplate",

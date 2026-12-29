@@ -1,6 +1,5 @@
 package de.unistuttgart.iste.sqa.clara.aggregation
 
-import com.fasterxml.jackson.databind.ObjectMapper
 import de.unistuttgart.iste.sqa.clara.aggregation.platform.kubernetes.aggregators.dns.KubernetesDnsAggregator
 import de.unistuttgart.iste.sqa.clara.aggregation.platform.kubernetes.aggregators.kubeapi.KubeApiAggregator
 import de.unistuttgart.iste.sqa.clara.aggregation.platform.kubernetes.aggregators.opentelemetry.OpenTelemetryAggregator
@@ -11,6 +10,7 @@ import de.unistuttgart.iste.sqa.clara.api.aggregation.Aggregator
 import de.unistuttgart.iste.sqa.clara.config.AggregationConfig
 import de.unistuttgart.iste.sqa.clara.config.ifEnabled
 import io.github.oshai.kotlinlogging.KotlinLogging
+import tools.jackson.databind.ObjectMapper
 
 class AggregatorManager(aggregationConfig: AggregationConfig) {
 

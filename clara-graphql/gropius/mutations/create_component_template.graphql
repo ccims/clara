@@ -6,6 +6,8 @@ mutation CreateComponentTemplate ($description: String!, $shapeType: ShapeType!,
             templateFieldSpecifications: []
         }
         description: $description
+        intraComponentDependencySpecificationTypes: []
+        isAbstract: false
         name: $name
         shapeType: $shapeType
     }) {

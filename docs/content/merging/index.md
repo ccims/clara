@@ -9,7 +9,7 @@ The following concepts and data operations are applied in the merging step of CL
 
 - [Base and Comparison Components](#base-and-comparison-components) 
 - [Comparing](#comparing) 
-- [Merging](#merging-1)
+- [Merging](#merging_1)
 - [Dealing with Renamed Components](#dealing-with-renamed-components) 
 - [Leftover Components](#leftover-components) 
 - [Communications](#communications) 
@@ -25,7 +25,7 @@ In the comparison step for every Kubernetes component a matching OpenTelemetry c
 The matching is currently only be done by the name.  
 Thereby CLARA can be configured to match only equal names or also match if one name contains the other (e.g. cart-pod-12345 and cart).
 
-#### Merging
+#### Merging {#merging_1}
 In the merging step both component objects from Kubernetes and from OpenTelemetry are merged into a new final component object.
 Thereby, the Kubernetes component is providing the service-name, Kubernetes namespace, IP-address, and if applicable the version.
 The OpenTelemetry Component provides the endpoints and most likely the service type (e.g. database).
