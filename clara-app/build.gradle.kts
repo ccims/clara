@@ -251,7 +251,8 @@ fun dockerImages(): List<String> {
     val dockerImageTag = when (gitBranch) {
         is GitUtils.Branch.Main -> "v${project.version}"
         is GitUtils.Branch.None -> "v${project.version}-unknown"
-        is GitUtils.Branch.Other -> "v${project.version}-${gitBranch.name}"
+        // branch names can contain characters that are not allowed in tags, for example 'feature/xyz'
+        is GitUtils.Branch.Other -> "v${project.version}-${gitBranch.name.replace(Regex("[^A-Za-z0-9_.-]"), "-")}".take(128)
     }
 
     return buildList {
